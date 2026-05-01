@@ -28,7 +28,7 @@ int main()
     const int screenHeight = GetScreenHeight();
 
     // Entities.
-    const int entitiesPerAxis = 317;
+    const int entitiesPerAxis = 548; // ~300k entities
 
     // Shape sizes.
     const float rectWidth  = 3.0f;

@@ -1,5 +1,6 @@
 ﻿#include <raylib.h>
 #include <vector>
+#include <memory>
 
 struct ColorStepper
 {
@@ -16,18 +17,64 @@ struct Bobber
     float maxYBob;
 };
 
-struct BobbingEntity
+class BaseEntity
 {
-    Rectangle rect;
-    Color color;
-    Bobber bobber;
+protected:
+    BaseEntity(Rectangle rect, Color color)
+        : m_rect(rect), m_color(color)
+    {
+    }
+
+public:
+    void Draw()
+    {
+        DrawRectangle(m_rect.x, m_rect.y, m_rect.width, m_rect.height, m_color);
+    }
+
+    virtual void Update() = 0;
+
+protected:
+    Rectangle m_rect;
+    Color m_color;
 };
 
-struct ColorSteppingEntity
+class BobbingEntity : public BaseEntity
 {
-    Rectangle rect;
-    Color color;
-    ColorStepper colorStepper;
+public:
+    BobbingEntity(Rectangle rect, Color color, Bobber bobber)
+        : BaseEntity(rect, color), m_bobber(bobber)
+    {
+    }
+
+    void Update() override
+    {
+        // Bob.
+        m_rect.x = m_bobber.baseX + m_bobber.maxXBob * cos(GetTime());
+        m_rect.y = m_bobber.baseY + m_bobber.maxYBob * sin(GetTime());
+    }
+
+protected:
+    Bobber m_bobber;
+};
+
+class ColorSteppingEntity : public BaseEntity
+{
+public:
+    ColorSteppingEntity(Rectangle rect, Color color, ColorStepper colorStepper)
+        : BaseEntity(rect, color), m_colorStepper(colorStepper)
+    {
+    }
+
+    void Update() override
+    {
+        // Change colors.
+        m_color.r += m_colorStepper.rStep;
+        m_color.g += m_colorStepper.gStep;
+        m_color.b += m_colorStepper.rStep;
+    }
+
+protected:
+    ColorStepper m_colorStepper;
 };
 
 int main()
@@ -42,15 +89,14 @@ int main()
     const int screenHeight = GetScreenHeight();
 
     // Entities.
-    const int entitiesPerAxis = 317;
+    const int entitiesPerAxis = 548; // ~300k entities
 
     // Shape sizes.
     const float rectWidth  = 3.0f;
     const float rectHeight = 3.0f;
 
-    // Create a vector for both entity types.
-    std::vector<BobbingEntity>       bobbingEntities;
-    std::vector<ColorSteppingEntity> colorSteppingEntities;
+    // Create a vector for entities.
+    std::vector<std::unique_ptr<BaseEntity>> entities;
 
     for (int i = 0; i < entitiesPerAxis; i++) {
         for (int j = 0; j < entitiesPerAxis; j++) {
@@ -80,12 +126,8 @@ int main()
                     .bStep = static_cast<unsigned char>(((i * j) + 170) % 5)
                 };
 
-                colorSteppingEntities.emplace_back(
-                    ColorSteppingEntity {
-                        .rect = rect,
-                        .color = color,
-                        .colorStepper = colorStepper
-                    }
+                entities.emplace_back(
+                    std::make_unique<ColorSteppingEntity>(rect, color, colorStepper)
                 );
             }
             // Otherwise create a bobbing entity.
@@ -97,12 +139,8 @@ int main()
                     .maxYBob = static_cast<float>(((i * j) + 85) % 100)
                 };
 
-                bobbingEntities.emplace_back(
-                    BobbingEntity{
-                        .rect = rect,
-                        .color = color,
-                        .bobber = bobber
-                    }
+                entities.emplace_back(
+                    std::make_unique<BobbingEntity>(rect, color, bobber)
                 );
             }
         }
@@ -119,25 +157,12 @@ int main()
         ClearBackground(BLACK);
 
         // Process color stepping entities.
-        for (ColorSteppingEntity& entity : colorSteppingEntities) {
-            // Change colors.
-            entity.color.r += entity.colorStepper.rStep;
-            entity.color.g += entity.colorStepper.gStep;
-            entity.color.b += entity.colorStepper.rStep;
+        for (auto& entity : entities) {
+            // Update entity.
+            entity->Update();
 
             if (renderEnabled) {
-                DrawRectangle(entity.rect.x, entity.rect.y, entity.rect.width, entity.rect.height, entity.color);
-            }
-        }
-
-        // Process bobbing entities.
-        for (BobbingEntity& entity : bobbingEntities) {
-            // Bob.
-            entity.rect.x = entity.bobber.baseX + entity.bobber.maxXBob * cos(GetTime());
-            entity.rect.y = entity.bobber.baseY + entity.bobber.maxYBob * sin(GetTime());
-
-            if (renderEnabled) {
-                DrawRectangle(entity.rect.x, entity.rect.y, entity.rect.width, entity.rect.height, entity.color);
+                entity->Draw();
             }
         }
 
